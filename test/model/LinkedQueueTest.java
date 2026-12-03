@@ -153,6 +153,34 @@ class LinkedQueueTest {
     }
 
 
+    // ---------- longer sequences ----------
+
+    @Test
+    void longSequence_staysFifo() {
+        for (int i = 0; i < 100; i++) {
+            queue.enqueue("item" + i);
+        }
+        assertEquals(100, queue.size());
+        for (int i = 0; i < 100; i++) {
+            assertEquals("item" + i, queue.dequeue());
+        }
+        assertTrue(queue.isEmpty());
+        assertThrows(EmptyQueueException.class, () -> queue.dequeue());
+    }
+
+    @Test
+    void toList_snapshotUnchangedByLaterDequeue() {
+        queue.enqueue("a");
+        queue.enqueue("b");
+        List<String> before = queue.toList();
+        queue.dequeue();
+
+        assertEquals(Arrays.asList("a", "b"), before);
+        assertEquals(Arrays.asList("b"), queue.toList());
+    }
+
+    // ---------- head / tail ----------
+
     @Test
     void tail_isNullAfterDequeueingLastElement() {
         queue.enqueue("a");

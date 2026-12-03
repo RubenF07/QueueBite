@@ -6,10 +6,16 @@ orders go in their own lane and are always served before regular orders. The
 model pushes a snapshot of the queue to the view through an observer
 (`OrderQueueListener`) every time the queue changes.
 
-## How to use it
+## Compile and run the program
 
-**Run the app:** run `controller.QueueBiteApp` (in Eclipse, right-click it and
-choose *Run As > Java Application*).
+You need a JDK, version 8 or later. Run these from the project folder:
+
+```
+javac -d bin src/model/*.java src/view/*.java src/controller/*.java
+java -cp bin controller.QueueBiteApp
+```
+
+In Eclipse: right-click `QueueBiteApp` and choose *Run As > Java Application*.
 
 | Menu option | What it does |
 |-------------|--------------|
@@ -20,15 +26,31 @@ choose *Run As > Java Application*).
 
 Bad input never crashes the app:
 - Non-numbers at the menu or the quantity prompt ask again.
-- A blank or digit-only item name, or a quantity of 0 or less, shows an error
-  and asks for that item again. Items already entered are kept.
-- An empty order is rejected.
+- An item name that is blank or has no letter (`123`, `!!!`) is rejected before
+  the quantity is asked for. `7Up` and `2 burgers` are fine.
+- A quantity of 0 or less shows an error and asks for that item again. Items
+  already entered are kept.
+- An empty order is rejected and uses no order ID.
 - Anything other than y/n at the rush prompt asks again.
 - Completing when nothing is waiting shows "No orders waiting."
 
-**Run the tests:** in Eclipse, right-click the `test` folder and choose *Run As >
-JUnit Test*. All 53 tests run against the `model` package only. No view,
-controller, or `Scanner` is created.
+## Compile and run the tests
+
+There are 61 tests. They use only the `model` package: no view, controller, or
+`Scanner` is created.
+
+**In Eclipse:** right-click the `test` folder and choose *Run As > JUnit Test*.
+
+**From the command line:** download `junit-platform-console-standalone-1.10.2.jar`
+from [Maven Central](https://repo1.maven.org/maven2/org/junit/platform/junit-platform-console-standalone/1.10.2/),
+save it as `lib/junit.jar`, then run:
+
+```
+javac -d bin -cp lib/junit.jar src/model/*.java test/model/*.java
+java -jar lib/junit.jar execute --class-path bin --scan-class-path
+```
+
+It runs both the JUnit 4 and JUnit 5 tests.
 
 ## Project layout
 
@@ -39,25 +61,34 @@ controller, or `Scanner` is created.
 | `controller` | `QueueBiteController`, `QueueBiteApp` |
 | `test/model` | `LinkedQueueTest`, `OrderItemTest`, `OrderTest`, `OrderManagerTest`, `RecordingListener` |
 
-## What changed since Deliverable 3
+## What changed since Deliverable 4
 
-- **New feature: rush lane.** Orders can be marked rush. Rush orders are served
-  first, each lane is FIFO, and IDs are shared across lanes.
-- **Exit option.** `0` now quits. Before, you had to end input.
-- **Queue tests.** `LinkedQueueTest` covers every queue method, including the
-  tail-pointer edge case.
-- **More tests.** There are 53 now (up from 26), including the rush-lane cases.
-- **`QueueInterface<T>` is now a real interface.** `LinkedQueue<T>` implements
-  it, and `OrderManager` stores both lanes as `QueueInterface<Order>`. To swap
-  in a different queue, you'd only change the two lines in `OrderManager`'s
-  constructor.
-- **Cleaned-up `LinkedQueue`.** It's now singly linked, as the spec says (the
-  unused `prev` pointers are gone), and `enqueue(null)` throws
-  `IllegalArgumentException`.
+- **Order ID limit:** `placeOrder` throws `IllegalStateException` once IDs run
+  out, and the controller shows the message.
+- **Separate snapshots:** each listener gets its own array, so one listener
+  can't alter what another sees.
+- **Item names need a letter.** Our spec gave two different rules. We use the
+  stricter one, which also rejects names like `!!!`. The rule stays in the model
+  (`OrderItem.validateName`), and the controller calls it before asking for a
+  quantity.
+- **Error messages** for a rejected order now come from the model.
+- **Eight new tests** cover these changes and longer queue sequences.
+
+## Stretch goals
+
+- **Done:** the rush lane (also our Deliverable 4 change feature) and a queue
+  that can be swapped behind `QueueInterface<T>`.
+- **Dropped:** priority scores with mid-chain insertion, the "realtime stream"
+  of orders, and completed-order history.
+
+## Known limitations
+
+- "done" can't be ordered as an item name, because it ends the order.
+- An order can't be switched between rush and regular after it's placed.
 
 ---
 
-## Reflection
+## Deliverable 4 reflection
 
 ### How did our design absorb the change?
 
@@ -120,99 +151,42 @@ run with only a `RecordingListener`.
   `@BeforeEach` annotation, and replaced `List.of` with `Arrays.asList` because
   the project targets Java 8.
 
-### What doesn't work yet?
-
-- Order IDs past `Integer.MAX_VALUE` aren't handled. We can't reach this in
-  practice.
-- "done" can't be ordered as an item name, because it's the word that ends an
-  order.
-- An order can't be switched between rush and regular after it's placed.
-- All 53 tests pass. There are no view or controller tests, because the rubric
-  says tests target the model.
-
----
-
-## Next Steps
-
-### What is left for the final build (in order)
-
-1. Review the new `QueueInterface` / `LinkedQueue` code, and add queue tests
-   for longer sequences (for example, enqueue and dequeue 100 entries, and
-   check that `toList()` is still independent after a dequeue).
-2. Throw `IllegalStateException` in `placeOrder` when IDs run out, as in the
-   spec, with a test.
-3. Add more `OrderItem` edge-case tests, such as `"2 burgers"` and `"7Up"` with
-   surrounding spaces.
-4. Final README pass and a demo rehearsal.
-
-### Stretch goals
-
-- **Committing to:** the rush lane and making the queue swappable behind
-  `QueueInterface<T>`. Both are done.
-- **Dropping:** priority *scores* with mid-chain insertion, the "realtime
-  stream" of orders, and completed-order history. Two FIFO lanes give us
-  priority behavior without inserting into the middle of a linked list.
-
-### Our 3-minute demo
-
-1. Run the JUnit tests and show the green bar: 53 passing, no view needed.
-2. Start the app and view the empty queue.
-3. Add a regular order: "Burger" × 2, "Fries" × 1, `done`, `n`.
-4. Add a rush order: "Shake" × 1, `done`, `y`. The queue shows the shake at
-   position 1, tagged `[RUSH]`.
-5. Complete next. The rush order is served first, even though it was placed
-   second.
-6. Bad input:
-   - `abc` and `7` at the menu
-   - a blank item name, `123` as a name, and quantity `0`
-   - `maybe` at the rush prompt
-   - completing an empty queue
-
-   The app keeps running through all of them.
-7. `0` to exit.
-
-### Who does what
-
-| Member    | Remaining work |
-|-----------|----------------|
-| Ruben     | Step 1: queue code review and extra `LinkedQueueTest` cases |
-| Elsie     | Step 2: ID-exhaustion check and test in `OrderManager` |
-| Adarsh    | Step 3: extra `OrderItem` / `Order` edge-case tests |
-| Krishanth | Step 4: README, demo script and rehearsal, any view/controller fixes from the demo |
-
 ---
 
 ## Attribution
 
-| Class / test file | Owner | How |
-|-------------------|-------|-----|
-| `QueueInterface<T>` | Ruben | Wrote the first version and made it generic. Converting it to a real interface was GenAI-assisted (Claude Code) |
-| `LinkedQueue<T>` | Ruben | Wrote the first version. The empty-queue throws, the singly-linked rewrite, the null check, and implementing `QueueInterface` were GenAI-assisted (Claude Code) |
-| `EmptyQueueException` | Ruben | GenAI-assisted (Claude Code) |
-| `LinkedQueueTest` | Ruben | Wrote. Missing imports, `@BeforeEach`, the Java 8 fix (`Arrays.asList`), the flipped null test, and the interface test were GenAI-assisted (Claude Code) |
-| `OrderItem` | Adarsh | GenAI-assisted (Claude Code) |
-| `Order` | Adarsh | GenAI-assisted (Claude Code), including the rush flag |
-| `OrderQueueListener` | Adarsh | GenAI-assisted (Claude Code) |
-| `OrderItemTest` | Adarsh | GenAI-assisted (Claude Code) |
-| `OrderTest` | Adarsh | GenAI-assisted (Claude Code), including the rush tests |
-| `OrderManager` | Elsie | GenAI-assisted (Claude Code), including the rush lane |
-| `QueueBiteApp` | Elsie | GenAI-assisted (Claude Code) |
-| `RecordingListener` | Elsie | GenAI-assisted (Claude Code) |
-| `OrderManagerTest` | Elsie | GenAI-assisted (Claude Code), including the rush-lane tests |
-| `QueueBiteView` | Krishanth | GenAI-assisted (Claude Code), reviewed. Added the rush prompt, `[RUSH]` tag, and exit option |
-| `QueueBiteController` | Krishanth | GenAI-assisted (Claude Code), reviewed. Added the rush flow and exit option |
+"Assigned to" is the split planned in our spec. "Who worked on it and how" is
+what was actually done.
+
+| Class / test file | Assigned to | Who worked on it and how |
+|---|---|---|
+| `QueueInterface<T>` | Ruben | Ruben wrote the first version and made it generic. Claude Code, prompted by Krishanth, turned it into an interface |
+| `LinkedQueue<T>` | Ruben | Ruben wrote the first version. Claude Code, prompted by Krishanth, added the empty-queue and null checks and made it singly linked |
+| `EmptyQueueException` | Ruben | Written by Claude Code, prompted by Krishanth |
+| `LinkedQueueTest` | Ruben | Ruben wrote most of it. Claude Code, prompted by Krishanth, fixed the setup, changed the null test, and added three tests |
+| `OrderItem` | Adarsh | Written by Claude Code, prompted by Krishanth |
+| `Order` | Adarsh | Written by Claude Code, prompted by Krishanth |
+| `OrderQueueListener` | Adarsh | Written by Claude Code, prompted by Krishanth |
+| `OrderItemTest` | Adarsh | Written by Claude Code, prompted by Krishanth |
+| `OrderTest` | Adarsh | Written by Claude Code, prompted by Krishanth |
+| `OrderManager` | Elsie | Written by Claude Code, prompted by Krishanth |
+| `QueueBiteApp` | Elsie | Ruben created the empty class. The rest was written by Claude Code, prompted by Krishanth |
+| `RecordingListener` | Elsie | Written by Claude Code, prompted by Krishanth |
+| `OrderManagerTest` | Elsie | Written by Claude Code, prompted by Krishanth |
+| `QueueBiteView` | Krishanth | Ruben created the empty class. The rest was written by Claude Code, prompted by Krishanth |
+| `QueueBiteController` | Krishanth | Written by Claude Code, prompted by Krishanth |
 
 ### GenAI note
 
-We used Claude Code (Anthropic) to draft the view, controller, model data
-classes, `OrderManager`, the app wiring, and the model tests from our spec. In
-Deliverable 4 we also used it to:
-- implement the rush lane in `Order` and `OrderManager`
-- add the rush prompt and exit option to the view and controller
-- write the rush-lane tests
-- fix `LinkedQueueTest` so it compiles and runs
-- turn `QueueInterface` into a real interface and clean up `LinkedQueue`
+**Since Deliverable 4:** Claude Code (Anthropic) suggested the final changes
+after checking the code against the assignment. It then wrote everything listed
+under "What changed since Deliverable 4", including the tests, and updated this
+README. It also drafted `writeups/krishanth.md` and made templates with
+project facts for the other writeups.
 
-The first versions of `QueueInterface` and `LinkedQueue`, and most of the
-`LinkedQueueTest` cases, were written by Ruben. We checked the work by running all 53 JUnit tests
-and walking through the demo path, including every bad-input case listed above.
+**Earlier deliverables:** Claude Code wrote most of the code and tests from our
+spec, as the table shows, and drafted the README, including the Deliverable 4
+reflection.
+
+**Checking:** Claude Code ran all 61 tests, which passed, and ran the app with
+scripted input covering the bad-input cases above.

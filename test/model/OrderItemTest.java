@@ -54,4 +54,25 @@ public class OrderItemTest {
     public void testNegativeQuantityRejected() {
         new OrderItem("Burger", -3);
     }
+
+    @Test(expected = IllegalArgumentException.class)
+    public void testPunctuationOnlyNameRejected() {
+        new OrderItem("!!!", 1);
+    }
+
+    @Test
+    public void testNameStartingWithNumberAllowed() {
+        assertEquals("2 burgers", new OrderItem("2 burgers", 1).getName());
+        assertEquals("7Up", new OrderItem("  7Up  ", 1).getName());
+    }
+
+    @Test
+    public void testValidateNameAcceptsGoodName() {
+        OrderItem.validateName("Burger"); // passes if nothing is thrown
+    }
+
+    @Test(expected = IllegalArgumentException.class)
+    public void testValidateNameRejectsDigits() {
+        OrderItem.validateName("123");
+    }
 }

@@ -62,8 +62,10 @@ public class QueueBiteController {
             if (name.trim().equalsIgnoreCase("done")) {
                 break;
             }
-            int quantity = view.readInt("Quantity: ");
             try {
+                // The model rejects a bad name before we ask for a quantity
+                OrderItem.validateName(name);
+                int quantity = view.readInt("Quantity: ");
                 items.add(new OrderItem(name, quantity));
             }
             catch (IllegalArgumentException e) {
@@ -81,8 +83,8 @@ public class QueueBiteController {
             String label = order.isRush() ? "Rush order #" : "Order #";
             view.showMessage(label + order.getOrderId() + " placed.");
         }
-        catch (IllegalArgumentException e) {
-            view.showMessage("An order needs at least one item");
+        catch (IllegalArgumentException | IllegalStateException e) {
+            view.showMessage(e.getMessage());
         }
     }
 

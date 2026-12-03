@@ -2,6 +2,7 @@ package model;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotSame;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
@@ -115,6 +116,38 @@ public class OrderManagerTest {
         snapshot[0] = null;
         assertEquals(1, manager.getPendingOrders()[0].getOrderId());
         assertNotSame(snapshot, manager.getPendingOrders());
+    }
+
+    // ---------- ID limit and snapshot isolation ----------
+
+    @Test
+    public void testLastIdWorksThenPlaceOrderThrows() {
+        manager = new OrderManager(Integer.MAX_VALUE);
+        assertEquals(Integer.MAX_VALUE,
+            manager.placeOrder(items("A")).getOrderId());
+        manager.addListener(listener);
+        try {
+            manager.placeOrder(items("B"));
+            fail("Expected IllegalStateException");
+        }
+        catch (IllegalStateException e) {
+            // expected
+        }
+        assertEquals(1, manager.getPendingOrders().length);
+        assertEquals(1, listener.getCallCount());
+    }
+
+    @Test
+    public void testListenersGetSeparateSnapshots() {
+        // The first listener tampers with its array; the second must not see it
+        manager.addListener(snapshot -> {
+            if (snapshot.length > 0) {
+                snapshot[0] = null;
+            }
+        });
+        manager.addListener(listener);
+        Order placed = manager.placeOrder(items("A"));
+        assertSame(placed, listener.getLastSnapshot()[0]);
     }
 
     // ---------- rush lane ----------

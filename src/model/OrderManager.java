@@ -12,10 +12,15 @@ public class OrderManager {
     private int nextOrderId;
 
     public OrderManager() {
+        this(1);
+    }
+
+    // Package-private so tests can start near the largest possible ID
+    OrderManager(int firstOrderId) {
         regularQueue = new LinkedQueue<>();
         rushQueue = new LinkedQueue<>();
         listeners = new ArrayList<>();
-        nextOrderId = 1;
+        nextOrderId = firstOrderId;
     }
 
     public Order placeOrder(List<OrderItem> items) {
@@ -23,6 +28,10 @@ public class OrderManager {
     }
 
     public Order placeOrder(List<OrderItem> items, boolean rush) {
+        // After Integer.MAX_VALUE is used, the counter wraps to a negative
+        if (nextOrderId < 1) {
+            throw new IllegalStateException("No more orders can be accepted");
+        }
         // Order's constructor validates; if it throws, no ID is used up
         Order order = new Order(nextOrderId, items, rush);
         if (rush) {
@@ -65,9 +74,9 @@ public class OrderManager {
     }
 
     private void notifyListeners() {
-        Order[] snapshot = getPendingOrders();
+        // Each listener gets its own copy, so one can't alter another's
         for (OrderQueueListener listener : listeners) {
-            listener.ordersChanged(snapshot);
+            listener.ordersChanged(getPendingOrders());
         }
     }
 }
